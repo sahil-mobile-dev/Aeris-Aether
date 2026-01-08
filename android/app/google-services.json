@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "517957234056",
+    "project_id": "aeris-aether",
+    "storage_bucket": "aeris-aether.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:517957234056:android:9b86a901b8c27cbf73de3d",
+        "android_client_info": {
+          "package_name": "com.example.aeris_aether"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDd6XSU07UwKmTJ6faZhsXCYuwC0cKRRtk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

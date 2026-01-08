@@ -1,0 +1,99 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:equatable/equatable.dart';
+import 'package:weather_aura/features/weather/domain/entities/weather.dart';
+import 'package:weather_aura/features/weather/domain/entities/forecast.dart';
+import 'package:weather_aura/features/weather/domain/usecases/get_weather_by_coords.dart';
+import 'package:weather_aura/features/weather/domain/usecases/get_weather_by_city.dart';
+import 'package:weather_aura/features/weather/domain/usecases/get_forecast_by_coords.dart';
+import 'package:weather_aura/features/weather/domain/usecases/get_current_location.dart';
+import 'package:weather_aura/core/usecases/usecase.dart';
+import 'package:weather_aura/core/utils/logger.dart';
+
+part 'weather_event.dart';
+part 'weather_state.dart';
+
+class WeatherBloc extends Bloc<WeatherEvent, WeatherState> {
+  final GetWeatherByCoords getWeatherByCoords;
+  final GetWeatherByCity getWeatherByCity;
+  final GetForecastByCoords getForecastByCoords;
+  final GetCurrentLocation getCurrentLocation;
+
+  WeatherBloc({
+    required this.getWeatherByCoords,
+    required this.getWeatherByCity,
+    required this.getForecastByCoords,
+    required this.getCurrentLocation,
+  }) : super(WeatherInitial()) {
+    on<WeatherRequestedByLocation>(_onWeatherRequestedByLocation);
+    on<WeatherRequestedByCity>(_onWeatherRequestedByCity);
+  }
+
+  Future<void> _onWeatherRequestedByLocation(
+    WeatherRequestedByLocation event,
+    Emitter<WeatherState> emit,
+  ) async {
+    emit(WeatherLoading());
+    final locationResult = await getCurrentLocation(NoParams());
+
+    await locationResult.fold(
+      (failure) async {
+        talker.error('Location Error: ${failure.message}');
+        emit(WeatherError(failure.message));
+      },
+      (coords) async {
+        final weatherResult = await getWeatherByCoords(
+          CoordsParams(lat: coords.$1, lon: coords.$2),
+        );
+        final forecastResult = await getForecastByCoords(
+          CoordsParams(lat: coords.$1, lon: coords.$2),
+        );
+
+        weatherResult.fold(
+          (failure) {
+            talker.error('Weather Error: ${failure.message}');
+            emit(WeatherError(failure.message));
+          },
+          (weather) {
+            forecastResult.fold(
+              (failure) {
+                talker.error('Forecast Error: ${failure.message}');
+                emit(WeatherError(failure.message));
+              },
+              (forecast) =>
+                  emit(WeatherLoaded(weather: weather, forecast: forecast)),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _onWeatherRequestedByCity(
+    WeatherRequestedByCity event,
+    Emitter<WeatherState> emit,
+  ) async {
+    emit(WeatherLoading());
+    final weatherResult = await getWeatherByCity(event.city);
+
+    await weatherResult.fold(
+      (failure) async => emit(WeatherError(failure.message)),
+      (weather) async {
+        // Since we need forecast as well, and OpenWeatherMap city search might
+        // return different coords than what we'd get otherwise,
+        // we'll use the coords from the weather result to get the forecast.
+        final forecastResult = await getForecastByCoords(
+          CoordsParams(lat: weather.latitude, lon: weather.longitude),
+        );
+
+        forecastResult.fold(
+          (failure) {
+            talker.error('Forecast Error: ${failure.message}');
+            emit(WeatherError(failure.message));
+          },
+          (forecast) =>
+              emit(WeatherLoaded(weather: weather, forecast: forecast)),
+        );
+      },
+    );
+  }
+}

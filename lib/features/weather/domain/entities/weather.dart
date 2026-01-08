@@ -1,0 +1,53 @@
+import 'package:equatable/equatable.dart';
+
+class Weather extends Equatable {
+  final String cityName;
+  final String mainCondition;
+  final String description;
+  final double temperature;
+  final double feelsLike;
+  final double tempMin;
+  final double tempMax;
+  final int pressure;
+  final int humidity;
+  final double windSpeed;
+  final double latitude;
+  final double longitude;
+  final String iconCode;
+  final DateTime dateTime;
+
+  const Weather({
+    required this.cityName,
+    required this.mainCondition,
+    required this.description,
+    required this.temperature,
+    required this.feelsLike,
+    required this.tempMin,
+    required this.tempMax,
+    required this.pressure,
+    required this.humidity,
+    required this.windSpeed,
+    required this.latitude,
+    required this.longitude,
+    required this.iconCode,
+    required this.dateTime,
+  });
+
+  @override
+  List<Object?> get props => [
+    cityName,
+    mainCondition,
+    description,
+    temperature,
+    feelsLike,
+    tempMin,
+    tempMax,
+    pressure,
+    humidity,
+    windSpeed,
+    latitude,
+    longitude,
+    iconCode,
+    dateTime,
+  ];
+}
