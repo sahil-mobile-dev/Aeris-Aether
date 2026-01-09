@@ -9,6 +9,8 @@ import 'package:weather_aura/features/weather/domain/usecases/get_current_locati
 import 'package:weather_aura/core/usecases/usecase.dart';
 import 'package:weather_aura/core/utils/logger.dart';
 
+import 'package:weather_aura/core/services/analytics_service.dart';
+
 part 'weather_event.dart';
 part 'weather_state.dart';
 
@@ -17,15 +19,59 @@ class WeatherBloc extends Bloc<WeatherEvent, WeatherState> {
   final GetWeatherByCity getWeatherByCity;
   final GetForecastByCoords getForecastByCoords;
   final GetCurrentLocation getCurrentLocation;
+  final AnalyticsService analyticsService;
 
   WeatherBloc({
     required this.getWeatherByCoords,
     required this.getWeatherByCity,
     required this.getForecastByCoords,
     required this.getCurrentLocation,
+    required this.analyticsService,
   }) : super(WeatherInitial()) {
     on<WeatherRequestedByLocation>(_onWeatherRequestedByLocation);
     on<WeatherRequestedByCity>(_onWeatherRequestedByCity);
+    on<WeatherRequestedByCoords>(_onWeatherRequestedByCoords);
+  }
+
+  Future<void> _onWeatherRequestedByCoords(
+    WeatherRequestedByCoords event,
+    Emitter<WeatherState> emit,
+  ) async {
+    emit(WeatherLoading());
+    final weatherResult = await getWeatherByCoords(
+      CoordsParams(lat: event.lat, lon: event.lon),
+    );
+    final forecastResult = await getForecastByCoords(
+      CoordsParams(lat: event.lat, lon: event.lon),
+    );
+
+    weatherResult.fold(
+      (failure) {
+        talker.error('Weather (Coords) Error: ${failure.message}');
+        analyticsService.trackWeatherFetch(
+          city: 'Unknown (Coords)',
+          provider: 'Unknown',
+          isSuccess: false,
+          error: failure.message,
+        );
+        emit(WeatherError(failure.message));
+      },
+      (weather) {
+        analyticsService.trackWeatherFetch(
+          city: weather.cityName,
+          provider: weather.provider,
+          isSuccess: true,
+        );
+        forecastResult.fold(
+          (failure) {
+            talker.error('Forecast (Coords) Error: ${failure.message}');
+            emit(WeatherError(failure.message));
+          },
+          (forecast) =>
+              emit(WeatherLoaded(weather: weather, forecast: forecast)),
+        );
+      },
+    );
   }
 
   Future<void> _onWeatherRequestedByLocation(
@@ -51,9 +97,20 @@ class WeatherBloc extends Bloc<WeatherEvent, WeatherState> {
         weatherResult.fold(
           (failure) {
             talker.error('Weather Error: ${failure.message}');
+            analyticsService.trackWeatherFetch(
+              city: 'Current Location',
+              provider: 'Unknown',
+              isSuccess: false,
+              error: failure.message,
+            );
             emit(WeatherError(failure.message));
           },
           (weather) {
+            analyticsService.trackWeatherFetch(
+              city: weather.cityName,
+              provider: weather.provider,
+              isSuccess: true,
+            );
             forecastResult.fold(
               (failure) {
                 talker.error('Forecast Error: ${failure.message}');
@@ -76,8 +133,21 @@ class WeatherBloc extends Bloc<WeatherEvent, WeatherState> {
     final weatherResult = await getWeatherByCity(event.city);
 
     await weatherResult.fold(
-      (failure) async => emit(WeatherError(failure.message)),
+      (failure) async {
+        analyticsService.trackWeatherFetch(
+          city: event.city,
+          provider: 'Unknown',
+          isSuccess: false,
+          error: failure.message,
+        );
+        emit(WeatherError(failure.message));
+      },
       (weather) async {
+        analyticsService.trackWeatherFetch(
+          city: weather.cityName,
+          provider: weather.provider,
+          isSuccess: true,
+        );
         // Since we need forecast as well, and OpenWeatherMap city search might
         // return different coords than what we'd get otherwise,
         // we'll use the coords from the weather result to get the forecast.

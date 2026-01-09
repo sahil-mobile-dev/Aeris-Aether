@@ -1,4 +1,5 @@
 import 'package:get_it/get_it.dart';
+import 'package:mixpanel_flutter/mixpanel_flutter.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'features/weather/data/datasources/location_local_data_source.dart';
@@ -14,10 +15,22 @@ import 'features/weather/domain/usecases/get_weather_by_coords.dart';
 import 'features/weather/presentation/bloc/weather_bloc.dart';
 import 'core/utils/logger.dart';
 import 'package:talker_dio_logger/talker_dio_logger.dart';
+import 'package:device_info_plus/device_info_plus.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'core/services/analytics_service.dart';
 
 final sl = GetIt.instance;
 
 Future<void> init() async {
+  //! Core Services
+  sl.registerLazySingleton(
+    () => AnalyticsService(
+      mixpanel: sl.isRegistered<Mixpanel>() ? sl<Mixpanel>() : null,
+      crashlytics: sl(),
+      deviceInfo: sl(),
+    ),
+  );
+
   //! Features - Weather
   // Bloc
   sl.registerFactory(
@@ -26,6 +39,7 @@ Future<void> init() async {
       getWeatherByCity: sl(),
       getForecastByCoords: sl(),
       getCurrentLocation: sl(),
+      analyticsService: sl(),
     ),
   );
 
@@ -57,6 +71,9 @@ Future<void> init() async {
   );
 
   //! External
+  sl.registerLazySingleton(() => DeviceInfoPlugin());
+  sl.registerLazySingleton(() => FirebaseCrashlytics.instance);
+
   sl.registerLazySingleton(() {
     final dio = Dio();
     dio.interceptors.add(

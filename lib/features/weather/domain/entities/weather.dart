@@ -15,6 +15,7 @@ class Weather extends Equatable {
   final double longitude;
   final String iconCode;
   final DateTime dateTime;
+  final String provider; // 'OpenWeatherMap' or 'Open-Meteo'
 
   const Weather({
     required this.cityName,
@@ -31,6 +32,7 @@ class Weather extends Equatable {
     required this.longitude,
     required this.iconCode,
     required this.dateTime,
+    required this.provider,
   });
 
   @override
@@ -49,5 +51,6 @@ class Weather extends Equatable {
     longitude,
     iconCode,
     dateTime,
+    provider,
   ];
 }

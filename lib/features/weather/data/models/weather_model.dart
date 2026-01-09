@@ -16,9 +16,13 @@ class WeatherModel extends Weather {
     required super.longitude,
     required super.iconCode,
     required super.dateTime,
+    required super.provider,
   });
 
-  factory WeatherModel.fromJson(Map<String, dynamic> json) {
+  factory WeatherModel.fromJson(
+    Map<String, dynamic> json, {
+    String provider = 'OpenWeatherMap',
+  }) {
     return WeatherModel(
       cityName: json['name'] ?? '',
       mainCondition: json['weather'][0]['main'],
@@ -34,6 +38,7 @@ class WeatherModel extends Weather {
       longitude: (json['coord']['lon'] as num).toDouble(),
       iconCode: json['weather'][0]['icon'],
       dateTime: DateTime.fromMillisecondsSinceEpoch(json['dt'] * 1000),
+      provider: provider,
     );
   }
 
@@ -54,6 +59,7 @@ class WeatherModel extends Weather {
       'wind': {'speed': windSpeed},
       'coord': {'lat': latitude, 'lon': longitude},
       'dt': dateTime.millisecondsSinceEpoch ~/ 1000,
+      'provider': provider,
     };
   }
 }

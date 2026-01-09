@@ -16,3 +16,12 @@ class WeatherRequestedByCity extends WeatherEvent {
   @override
   List<Object> get props => [city];
 }
+
+class WeatherRequestedByCoords extends WeatherEvent {
+  final double lat;
+  final double lon;
+  const WeatherRequestedByCoords({required this.lat, required this.lon});
+
+  @override
+  List<Object> get props => [lat, lon];
+}
