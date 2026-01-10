@@ -40,7 +40,7 @@ class WeatherDetailTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: Colors.grey.shade600,
-                    fontSize: 12,
+                    fontSize: 15,
                     fontWeight: FontWeight.w500,
                   ),
                 ),

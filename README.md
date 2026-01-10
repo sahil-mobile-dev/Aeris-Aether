@@ -12,6 +12,8 @@ Aeris-Aether is a premium, high-performance weather application built with Flutt
 - **Robust Error Handling**: Technical errors are caught and presented as user-friendly states (No Internet, Permission Denied, etc.) with custom 3D illustrations.
 - **Advanced Logging**: Integrated with `Talker` for real-time BLoC, Dio, and UI log monitoring.
 - **Global Analytics**: Integrated with `Mixpanel` and `Firebase Crashlytics` for performance and usage tracking.
+- **Home Screen Widgets**: Quick access to weather updates directly from your home screen (Android).
+- **Usage Tracking**: Smart limits and tracking to ensure efficient API usage.
 
 ## 🏗️ Architecture
 
@@ -72,5 +74,4 @@ MIXPANEL_TOKEN=your_token_here
 
 Aeris-Aether uses a custom `WeatherTheme` system that maps weather conditions to specific HSL-based color palettes and gradients, ensuring the app feels "alive" and connected to nature.
 
----
-Built with ❤️ by [Your Name/Team]
+Built with ❤️ by Sahil Chudasama

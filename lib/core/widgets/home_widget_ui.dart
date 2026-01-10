@@ -27,8 +27,8 @@ class HomeWidgetUi extends StatelessWidget {
       // Maximize up to 4x4.
       // Approximate dp size for 4x4 on standard density is ~300x300 or larger.
       // Let's go with a substantial square-ish size.
-      // width: 320,
-      // height: 320,
+      width: 320,
+      height: 320,
       decoration: BoxDecoration(
         color: const Color(0xFF3E363F), // Fallback
         gradient: LinearGradient(

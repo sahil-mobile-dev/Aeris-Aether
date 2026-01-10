@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:aeris_aether/features/weather/domain/entities/weather.dart';
 import 'package:aeris_aether/features/weather/domain/entities/forecast.dart';
@@ -14,6 +15,10 @@ class HomeWidgetService {
     required Weather weather,
     required Forecast forecast,
   }) async {
+    if (kIsWeb) {
+      talker.info('Home Widget updates are skipped on Web.');
+      return;
+    }
     try {
       // Set App Group ID for iOS
       await HomeWidget.setAppGroupId(appGroupId);
