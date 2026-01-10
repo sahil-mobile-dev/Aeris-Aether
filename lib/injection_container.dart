@@ -21,10 +21,16 @@ import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'core/services/analytics_service.dart';
 import 'core/services/user_service.dart';
+import 'core/services/ad_service.dart';
+import 'package:aeris_aether/core/services/home_widget_service.dart';
+
+import 'package:hive_flutter/hive_flutter.dart';
 
 final sl = GetIt.instance;
 
 Future<void> init() async {
+  await Hive.initFlutter();
+  await Hive.openBox('search_history');
   //! Core Services
   sl.registerLazySingleton(
     () => AnalyticsService(
@@ -38,6 +44,9 @@ Future<void> init() async {
     () => UserService(firestore: sl(), deviceInfo: sl()),
   );
 
+  sl.registerLazySingleton(() => HomeWidgetService());
+  sl.registerLazySingleton<AdService>(() => AdService());
+
   //! Features - Weather
   // Bloc
   sl.registerFactory(
@@ -47,6 +56,7 @@ Future<void> init() async {
       getForecastByCoords: sl(),
       getCurrentLocation: sl(),
       analyticsService: sl(),
+      homeWidgetService: sl(),
     ),
   );
 

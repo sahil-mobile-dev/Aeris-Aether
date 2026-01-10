@@ -1,17 +1,18 @@
+import 'package:aeris_aether/features/weather/domain/entities/weather.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
-import 'package:weather_aura/features/weather/domain/entities/weather.dart';
-import 'package:weather_aura/features/weather/domain/entities/forecast.dart';
-import 'package:weather_aura/features/weather/domain/usecases/get_weather_by_coords.dart';
-import 'package:weather_aura/features/weather/domain/usecases/get_weather_by_city.dart';
-import 'package:weather_aura/features/weather/domain/usecases/get_forecast_by_coords.dart';
-import 'package:weather_aura/features/weather/domain/usecases/get_current_location.dart';
-import 'package:weather_aura/core/usecases/usecase.dart';
-import 'package:weather_aura/core/utils/logger.dart';
-import 'package:weather_aura/core/error/failures.dart';
-import 'package:weather_aura/core/error/error_types.dart';
+import 'package:aeris_aether/features/weather/domain/entities/forecast.dart';
+import 'package:aeris_aether/features/weather/domain/usecases/get_weather_by_coords.dart';
+import 'package:aeris_aether/features/weather/domain/usecases/get_weather_by_city.dart';
+import 'package:aeris_aether/features/weather/domain/usecases/get_forecast_by_coords.dart';
+import 'package:aeris_aether/features/weather/domain/usecases/get_current_location.dart';
+import 'package:aeris_aether/core/usecases/usecase.dart';
+import 'package:aeris_aether/core/utils/logger.dart';
+import 'package:aeris_aether/core/error/failures.dart';
+import 'package:aeris_aether/core/error/error_types.dart';
 
-import 'package:weather_aura/core/services/analytics_service.dart';
+import 'package:aeris_aether/core/services/analytics_service.dart';
+import 'package:aeris_aether/core/services/home_widget_service.dart';
 
 part 'weather_event.dart';
 part 'weather_state.dart';
@@ -22,6 +23,7 @@ class WeatherBloc extends Bloc<WeatherEvent, WeatherState> {
   final GetForecastByCoords getForecastByCoords;
   final GetCurrentLocation getCurrentLocation;
   final AnalyticsService analyticsService;
+  final HomeWidgetService homeWidgetService;
 
   WeatherBloc({
     required this.getWeatherByCoords,
@@ -29,6 +31,7 @@ class WeatherBloc extends Bloc<WeatherEvent, WeatherState> {
     required this.getForecastByCoords,
     required this.getCurrentLocation,
     required this.analyticsService,
+    required this.homeWidgetService,
   }) : super(WeatherInitial()) {
     on<WeatherRequestedByLocation>(_onWeatherRequestedByLocation);
     on<WeatherRequestedByCity>(_onWeatherRequestedByCity);
@@ -84,8 +87,10 @@ class WeatherBloc extends Bloc<WeatherEvent, WeatherState> {
               ),
             );
           },
-          (forecast) =>
-              emit(WeatherLoaded(weather: displayWeather, forecast: forecast)),
+          (forecast) {
+            _updateWidget(displayWeather, forecast);
+            emit(WeatherLoaded(weather: displayWeather, forecast: forecast));
+          },
         );
       },
     );
@@ -145,8 +150,10 @@ class WeatherBloc extends Bloc<WeatherEvent, WeatherState> {
                   ),
                 );
               },
-              (forecast) =>
-                  emit(WeatherLoaded(weather: weather, forecast: forecast)),
+              (forecast) {
+                _updateWidget(weather, forecast);
+                emit(WeatherLoaded(weather: weather, forecast: forecast));
+              },
             );
           },
         );
@@ -196,8 +203,10 @@ class WeatherBloc extends Bloc<WeatherEvent, WeatherState> {
               ),
             );
           },
-          (forecast) =>
-              emit(WeatherLoaded(weather: weather, forecast: forecast)),
+          (forecast) {
+            _updateWidget(weather, forecast);
+            emit(WeatherLoaded(weather: weather, forecast: forecast));
+          },
         );
       },
     );
@@ -209,5 +218,9 @@ class WeatherBloc extends Bloc<WeatherEvent, WeatherState> {
     if (failure is LocationFailure) return ErrorType.location;
     if (failure is ServerFailure) return ErrorType.server;
     return ErrorType.unknown;
+  }
+
+  void _updateWidget(Weather weather, Forecast forecast) {
+    homeWidgetService.updateWidget(weather: weather, forecast: forecast);
   }
 }
