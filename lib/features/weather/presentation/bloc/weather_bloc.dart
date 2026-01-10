@@ -61,9 +61,17 @@ class WeatherBloc extends Bloc<WeatherEvent, WeatherState> {
         );
       },
       (weather) {
+        // Fallback to Mapbox city name if API returns empty name
+        final displayWeather =
+            (weather.cityName.isEmpty &&
+                event.cityName != null &&
+                event.cityName!.isNotEmpty)
+            ? weather.copyWith(cityName: event.cityName)
+            : weather;
+
         analyticsService.trackWeatherFetch(
-          city: weather.cityName,
-          provider: weather.provider,
+          city: displayWeather.cityName,
+          provider: displayWeather.provider,
           isSuccess: true,
         );
         forecastResult.fold(
@@ -77,7 +85,7 @@ class WeatherBloc extends Bloc<WeatherEvent, WeatherState> {
             );
           },
           (forecast) =>
-              emit(WeatherLoaded(weather: weather, forecast: forecast)),
+              emit(WeatherLoaded(weather: displayWeather, forecast: forecast)),
         );
       },
     );

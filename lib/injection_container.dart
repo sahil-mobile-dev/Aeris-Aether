@@ -18,7 +18,9 @@ import 'core/utils/logger.dart';
 import 'package:talker_dio_logger/talker_dio_logger.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'core/services/analytics_service.dart';
+import 'core/services/user_service.dart';
 
 final sl = GetIt.instance;
 
@@ -30,6 +32,10 @@ Future<void> init() async {
       crashlytics: kIsWeb ? null : sl(),
       deviceInfo: sl(),
     ),
+  );
+
+  sl.registerLazySingleton(
+    () => UserService(firestore: sl(), deviceInfo: sl()),
   );
 
   //! Features - Weather
@@ -76,6 +82,7 @@ Future<void> init() async {
   if (!kIsWeb) {
     sl.registerLazySingleton(() => FirebaseCrashlytics.instance);
   }
+  sl.registerLazySingleton(() => FirebaseFirestore.instance);
 
   sl.registerLazySingleton(() {
     final dio = Dio();

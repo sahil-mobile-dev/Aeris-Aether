@@ -200,13 +200,26 @@ class WeatherPage extends StatelessWidget {
                 builder: (context) => const LocationPickerPage(),
               ),
             );
-            if (result != null && result is LatLng && context.mounted) {
-              context.read<WeatherBloc>().add(
-                WeatherRequestedByCoords(
-                  lat: result.latitude,
-                  lon: result.longitude,
-                ),
-              );
+            if (result != null && context.mounted) {
+              LatLng? location;
+              String? city;
+
+              if (result is Map) {
+                location = result['location'] as LatLng?;
+                city = result['city'] as String?;
+              } else if (result is LatLng) {
+                location = result;
+              }
+
+              if (location != null) {
+                context.read<WeatherBloc>().add(
+                  WeatherRequestedByCoords(
+                    lat: location.latitude,
+                    lon: location.longitude,
+                    cityName: city,
+                  ),
+                );
+              }
             }
           },
           icon: const Icon(Icons.search, size: 24),
@@ -369,7 +382,7 @@ class WeatherPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          '10-Day Forecast',
+          '05-Day Forecast',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,

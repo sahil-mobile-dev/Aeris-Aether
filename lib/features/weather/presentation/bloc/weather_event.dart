@@ -20,8 +20,13 @@ class WeatherRequestedByCity extends WeatherEvent {
 class WeatherRequestedByCoords extends WeatherEvent {
   final double lat;
   final double lon;
-  const WeatherRequestedByCoords({required this.lat, required this.lon});
+  final String? cityName;
+  const WeatherRequestedByCoords({
+    required this.lat,
+    required this.lon,
+    this.cityName,
+  });
 
   @override
-  List<Object> get props => [lat, lon];
+  List<Object> get props => [lat, lon, if (cityName != null) cityName!];
 }

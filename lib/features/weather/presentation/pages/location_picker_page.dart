@@ -7,7 +7,9 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:dio/dio.dart';
 import '../widgets/glass_container.dart';
 import 'package:weather_aura/core/services/analytics_service.dart';
+import 'package:weather_aura/core/services/user_service.dart';
 import 'package:weather_aura/injection_container.dart';
+import 'package:geolocator/geolocator.dart';
 import '../widgets/fade_in_slide.dart';
 
 class LocationPickerPage extends StatefulWidget {
@@ -21,7 +23,35 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
   LatLng _selectedLocation = const LatLng(20.5937, 78.9629); // Default to India
   String _selectedCity = "Tap to select location";
   bool _isReversing = false;
+  LatLng? _currentLocation;
   final MapController _mapController = MapController();
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchCurrentLocation();
+  }
+
+  Future<void> _fetchCurrentLocation() async {
+    try {
+      final permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.always ||
+          permission == LocationPermission.whileInUse) {
+        final position = await Geolocator.getCurrentPosition();
+        if (mounted) {
+          setState(() {
+            _currentLocation = LatLng(position.latitude, position.longitude);
+            // Optional: Move map to current location initially?
+            _mapController.move(_currentLocation!, 10.0);
+            _selectedLocation = _currentLocation!;
+            _reverseGeocode(_currentLocation!);
+          });
+        }
+      }
+    } catch (e) {
+      // Ignore errors, just don't show the blue circle
+    }
+  }
 
   Future<void> _reverseGeocode(LatLng point) async {
     setState(() {
@@ -132,6 +162,26 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
               ),
               MarkerLayer(
                 markers: [
+                  if (_currentLocation != null)
+                    Marker(
+                      point: _currentLocation!,
+                      width: 20,
+                      height: 20,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.blueAccent,
+                          border: Border.all(color: Colors.white, width: 2),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Colors.black26,
+                              blurRadius: 4,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   Marker(
                     point: _selectedLocation,
                     width: 80,
@@ -208,7 +258,14 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                           width: double.infinity,
                           child: ElevatedButton(
                             onPressed: () {
-                              Navigator.pop(context, _selectedLocation);
+                              sl<UserService>().saveUserInteraction(
+                                location: _selectedLocation,
+                                city: _selectedCity,
+                              );
+                              Navigator.pop(context, {
+                                'location': _selectedLocation,
+                                'city': _selectedCity,
+                              });
                             },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.white,
