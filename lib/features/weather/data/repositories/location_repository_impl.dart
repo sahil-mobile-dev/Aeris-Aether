@@ -14,10 +14,12 @@ class LocationRepositoryImpl implements LocationRepository {
     try {
       final location = await localDataSource.getCurrentLocation();
       return Right(location);
+    } on PermissionException catch (e) {
+      return Left(PermissionFailure(e.message));
     } on LocationException catch (e) {
       return Left(LocationFailure(e.message));
     } catch (e) {
-      return Left(LocationFailure(e.toString()));
+      return const Left(LocationFailure("We couldn't determine your location"));
     }
   }
 

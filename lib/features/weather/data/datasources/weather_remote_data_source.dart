@@ -101,7 +101,7 @@ class WeatherRemoteDataSourceImpl implements WeatherRemoteDataSource {
           'latitude': lat,
           'longitude': lon,
           'current':
-              'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,pressure_msl,wind_speed_10m',
+              'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,pressure_msl,wind_speed_10m,visibility',
           'timezone': 'auto',
         },
       );
@@ -128,9 +128,17 @@ class WeatherRemoteDataSourceImpl implements WeatherRemoteDataSource {
         iconCode: OpenMeteoMapper.getIconCode(weatherCode, isDay),
         dateTime: DateTime.parse(current['time']),
         provider: 'Open-Meteo',
+        visibility: (current['visibility'] as num).round(),
       );
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.connectionError ||
+          e.type == DioExceptionType.receiveTimeout) {
+        throw NetworkException();
+      }
+      throw ServerException("Weather service currently unavailable");
     } catch (e) {
-      throw ServerException("All weather providers failed: ${e.toString()}");
+      throw ServerException("We couldn't retrieve weather details");
     }
   }
 
@@ -145,7 +153,7 @@ class WeatherRemoteDataSourceImpl implements WeatherRemoteDataSource {
           'latitude': lat,
           'longitude': lon,
           'hourly':
-              'temperature_2m,weather_code,is_day,pressure_msl,relative_humidity_2m,wind_speed_10m,apparent_temperature',
+              'temperature_2m,weather_code,is_day,pressure_msl,relative_humidity_2m,wind_speed_10m,apparent_temperature,visibility',
           'timezone': 'auto',
           'forecast_days': 5,
         },
@@ -160,6 +168,7 @@ class WeatherRemoteDataSourceImpl implements WeatherRemoteDataSource {
       final humidities = hourly['relative_humidity_2m'] as List;
       final winds = hourly['wind_speed_10m'] as List;
       final feels = hourly['apparent_temperature'] as List;
+      final visibilities = hourly['visibility'] as List;
 
       List<WeatherModel> forecastList = [];
 
@@ -185,13 +194,21 @@ class WeatherRemoteDataSourceImpl implements WeatherRemoteDataSource {
             iconCode: OpenMeteoMapper.getIconCode(code, isDay),
             dateTime: DateTime.parse(times[i]),
             provider: 'Open-Meteo',
+            visibility: (visibilities[i] as num).round(),
           ),
         );
       }
 
       return ForecastModel(cityName: "Open-Meteo", list: forecastList);
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.connectionError ||
+          e.type == DioExceptionType.receiveTimeout) {
+        throw NetworkException();
+      }
+      throw ServerException("Forecast service currently unavailable");
     } catch (e) {
-      throw ServerException("All forecast providers failed: ${e.toString()}");
+      throw ServerException("We couldn't retrieve the forecast");
     }
   }
 }

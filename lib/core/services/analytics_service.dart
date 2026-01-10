@@ -8,12 +8,12 @@ import '../utils/logger.dart';
 
 class AnalyticsService {
   final Mixpanel? mixpanel;
-  final FirebaseCrashlytics crashlytics;
+  final FirebaseCrashlytics? crashlytics;
   final DeviceInfoPlugin deviceInfo;
 
   AnalyticsService({
     required this.mixpanel,
-    required this.crashlytics,
+    this.crashlytics,
     required this.deviceInfo,
   });
 
@@ -24,7 +24,9 @@ class AnalyticsService {
       _userId = await _getPersistentId();
       if (_userId != null) {
         mixpanel?.identify(_userId!);
-        crashlytics.setUserIdentifier(_userId!);
+        if (!kIsWeb) {
+          crashlytics?.setUserIdentifier(_userId!);
+        }
         talker.info("Analytics Initialized with ID: $_userId");
       }
 
@@ -91,7 +93,9 @@ class AnalyticsService {
       'Provider Failover',
       properties: {'from': from, 'to': to, 'error': error},
     );
-    crashlytics.log("Failover: $from -> $to (Error: $error)");
+    if (!kIsWeb) {
+      crashlytics?.log("Failover: $from -> $to (Error: $error)");
+    }
   }
 
   void trackMapInteraction(double lat, double lon) {
@@ -99,6 +103,8 @@ class AnalyticsService {
   }
 
   void recordError(dynamic error, StackTrace? stack, {String? reason}) {
-    crashlytics.recordError(error, stack, reason: reason);
+    if (!kIsWeb) {
+      crashlytics?.recordError(error, stack, reason: reason);
+    }
   }
 }

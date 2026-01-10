@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'injection_container.dart' as di;
 import 'core/network/router.dart';
 import 'features/weather/presentation/bloc/weather_bloc.dart';
 import 'core/utils/logger.dart';
 import 'core/utils/bloc_observer.dart';
+import 'core/theme/weather_theme.dart';
+import 'core/widgets/global_error_handler.dart';
 
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:mixpanel_flutter/mixpanel_flutter.dart';
@@ -22,16 +23,28 @@ void main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   // Crashlytics
-  FlutterError.onError = (errorDetails) {
-    FirebaseCrashlytics.instance.recordFlutterFatalError(errorDetails);
-  };
-  PlatformDispatcher.instance.onError = (error, stack) {
-    FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
-    return true;
-  };
+  if (!kIsWeb) {
+    FlutterError.onError = (errorDetails) {
+      if (!kIsWeb) {
+        FirebaseCrashlytics.instance.recordFlutterFatalError(errorDetails);
+      }
+    };
+    PlatformDispatcher.instance.onError = (error, stack) {
+      if (!kIsWeb) {
+        FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      }
+      return true;
+    };
+  } else {
+    // Basic web error logging
+    FlutterError.onError = FlutterError.dumpErrorToConsole;
+  }
 
   // Set BLoC observer
   Bloc.observer = AppBlocObserver();
+
+  // Custom Error Widget (Prevents Red/Grey Screens)
+  ErrorWidget.builder = (details) => GlobalErrorHandler(details: details);
 
   // Initialize Dotenv
   try {
@@ -71,18 +84,26 @@ class MainApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (context) => di.sl<WeatherBloc>(),
-      child: MaterialApp.router(
-        title: 'Aeris Aether',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF1A1C1E),
-            brightness: Brightness.dark,
-          ),
-          textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
-        ),
-        routerConfig: AppRouter.router,
+      child: BlocBuilder<WeatherBloc, WeatherState>(
+        builder: (context, state) {
+          String condition = 'default';
+          if (state is WeatherLoaded) {
+            condition = state.weather.mainCondition;
+          }
+          return MaterialApp.router(
+            title: 'Aeris-Aether',
+            debugShowCheckedModeBanner: false,
+            theme: WeatherTheme.getThemeData(condition).copyWith(
+              colorScheme: WeatherTheme.getThemeData(condition).colorScheme
+                  .copyWith(
+                    surface: WeatherTheme.getThemeData(
+                      condition,
+                    ).colorScheme.surface,
+                  ),
+            ),
+            routerConfig: AppRouter.router,
+          );
+        },
       ),
     );
   }

@@ -11,6 +11,7 @@ class Weather extends Equatable {
   final int pressure;
   final int humidity;
   final double windSpeed;
+  final int visibility;
   final double latitude;
   final double longitude;
   final String iconCode;
@@ -28,6 +29,7 @@ class Weather extends Equatable {
     required this.pressure,
     required this.humidity,
     required this.windSpeed,
+    required this.visibility,
     required this.latitude,
     required this.longitude,
     required this.iconCode,
@@ -47,6 +49,7 @@ class Weather extends Equatable {
     pressure,
     humidity,
     windSpeed,
+    visibility,
     latitude,
     longitude,
     iconCode,

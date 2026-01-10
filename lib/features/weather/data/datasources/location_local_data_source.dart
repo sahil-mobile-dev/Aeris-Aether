@@ -22,12 +22,12 @@ class LocationLocalDataSourceImpl implements LocationLocalDataSource {
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
       if (permission == LocationPermission.denied) {
-        throw LocationException('Location permissions are denied');
+        throw PermissionException('Location permissions are denied');
       }
     }
 
     if (permission == LocationPermission.deniedForever) {
-      throw LocationException(
+      throw PermissionException(
         'Location permissions are permanently denied, we cannot request permissions.',
       );
     }

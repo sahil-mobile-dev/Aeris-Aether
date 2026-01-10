@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:mixpanel_flutter/mixpanel_flutter.dart';
 import 'package:dio/dio.dart';
@@ -26,7 +27,7 @@ Future<void> init() async {
   sl.registerLazySingleton(
     () => AnalyticsService(
       mixpanel: sl.isRegistered<Mixpanel>() ? sl<Mixpanel>() : null,
-      crashlytics: sl(),
+      crashlytics: kIsWeb ? null : sl(),
       deviceInfo: sl(),
     ),
   );
@@ -72,7 +73,9 @@ Future<void> init() async {
 
   //! External
   sl.registerLazySingleton(() => DeviceInfoPlugin());
-  sl.registerLazySingleton(() => FirebaseCrashlytics.instance);
+  if (!kIsWeb) {
+    sl.registerLazySingleton(() => FirebaseCrashlytics.instance);
+  }
 
   sl.registerLazySingleton(() {
     final dio = Dio();

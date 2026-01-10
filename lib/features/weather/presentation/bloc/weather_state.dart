@@ -23,9 +23,10 @@ class WeatherLoaded extends WeatherState {
 
 class WeatherError extends WeatherState {
   final String message;
+  final ErrorType errorType;
 
-  const WeatherError(this.message);
+  const WeatherError(this.message, {this.errorType = ErrorType.unknown});
 
   @override
-  List<Object> get props => [message];
+  List<Object> get props => [message, errorType];
 }

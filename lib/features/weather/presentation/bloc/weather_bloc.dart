@@ -8,6 +8,8 @@ import 'package:weather_aura/features/weather/domain/usecases/get_forecast_by_co
 import 'package:weather_aura/features/weather/domain/usecases/get_current_location.dart';
 import 'package:weather_aura/core/usecases/usecase.dart';
 import 'package:weather_aura/core/utils/logger.dart';
+import 'package:weather_aura/core/error/failures.dart';
+import 'package:weather_aura/core/error/error_types.dart';
 
 import 'package:weather_aura/core/services/analytics_service.dart';
 
@@ -54,7 +56,9 @@ class WeatherBloc extends Bloc<WeatherEvent, WeatherState> {
           isSuccess: false,
           error: failure.message,
         );
-        emit(WeatherError(failure.message));
+        emit(
+          WeatherError(failure.message, errorType: _mapFailureToType(failure)),
+        );
       },
       (weather) {
         analyticsService.trackWeatherFetch(
@@ -65,7 +69,12 @@ class WeatherBloc extends Bloc<WeatherEvent, WeatherState> {
         forecastResult.fold(
           (failure) {
             talker.error('Forecast (Coords) Error: ${failure.message}');
-            emit(WeatherError(failure.message));
+            emit(
+              WeatherError(
+                failure.message,
+                errorType: _mapFailureToType(failure),
+              ),
+            );
           },
           (forecast) =>
               emit(WeatherLoaded(weather: weather, forecast: forecast)),
@@ -84,7 +93,9 @@ class WeatherBloc extends Bloc<WeatherEvent, WeatherState> {
     await locationResult.fold(
       (failure) async {
         talker.error('Location Error: ${failure.message}');
-        emit(WeatherError(failure.message));
+        emit(
+          WeatherError(failure.message, errorType: _mapFailureToType(failure)),
+        );
       },
       (coords) async {
         final weatherResult = await getWeatherByCoords(
@@ -103,7 +114,12 @@ class WeatherBloc extends Bloc<WeatherEvent, WeatherState> {
               isSuccess: false,
               error: failure.message,
             );
-            emit(WeatherError(failure.message));
+            emit(
+              WeatherError(
+                failure.message,
+                errorType: _mapFailureToType(failure),
+              ),
+            );
           },
           (weather) {
             analyticsService.trackWeatherFetch(
@@ -114,7 +130,12 @@ class WeatherBloc extends Bloc<WeatherEvent, WeatherState> {
             forecastResult.fold(
               (failure) {
                 talker.error('Forecast Error: ${failure.message}');
-                emit(WeatherError(failure.message));
+                emit(
+                  WeatherError(
+                    failure.message,
+                    errorType: _mapFailureToType(failure),
+                  ),
+                );
               },
               (forecast) =>
                   emit(WeatherLoaded(weather: weather, forecast: forecast)),
@@ -140,7 +161,9 @@ class WeatherBloc extends Bloc<WeatherEvent, WeatherState> {
           isSuccess: false,
           error: failure.message,
         );
-        emit(WeatherError(failure.message));
+        emit(
+          WeatherError(failure.message, errorType: _mapFailureToType(failure)),
+        );
       },
       (weather) async {
         analyticsService.trackWeatherFetch(
@@ -158,12 +181,25 @@ class WeatherBloc extends Bloc<WeatherEvent, WeatherState> {
         forecastResult.fold(
           (failure) {
             talker.error('Forecast Error: ${failure.message}');
-            emit(WeatherError(failure.message));
+            emit(
+              WeatherError(
+                failure.message,
+                errorType: _mapFailureToType(failure),
+              ),
+            );
           },
           (forecast) =>
               emit(WeatherLoaded(weather: weather, forecast: forecast)),
         );
       },
     );
+  }
+
+  ErrorType _mapFailureToType(Failure failure) {
+    if (failure is NetworkFailure) return ErrorType.network;
+    if (failure is PermissionFailure) return ErrorType.permission;
+    if (failure is LocationFailure) return ErrorType.location;
+    if (failure is ServerFailure) return ErrorType.server;
+    return ErrorType.unknown;
   }
 }

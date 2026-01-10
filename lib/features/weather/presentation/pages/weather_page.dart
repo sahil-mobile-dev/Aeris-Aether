@@ -2,372 +2,326 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
-import 'package:talker_flutter/talker_flutter.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:weather_icons/weather_icons.dart';
 import '../../../../core/theme/weather_theme.dart';
 import 'location_picker_page.dart';
-import '../../../../core/utils/logger.dart';
 import '../bloc/weather_bloc.dart';
-import '../widgets/glass_container.dart';
+import '../widgets/weather_card.dart';
 import '../widgets/hourly_forecast_item.dart';
 import '../widgets/weather_detail_tile.dart';
-import '../widgets/fade_in_slide.dart';
+import 'permission_page.dart';
+import '../../../../core/widgets/error_view.dart';
+import '../../../../core/error/error_types.dart';
 
 class WeatherPage extends StatelessWidget {
   const WeatherPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: BlocBuilder<WeatherBloc, WeatherState>(
-          builder: (context, state) {
-            if (state is WeatherLoaded) {
-              return FadeInSlide(
-                duration: const Duration(milliseconds: 500),
-                child: Text(
-                  state.weather.cityName,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.2,
-                    color: Colors.white,
-                  ),
-                ),
-              );
-            }
-            return const Text('Aeris Aether');
-          },
-        ),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            onPressed: () async {
-              final result = await Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => const LocationPickerPage(),
-                ),
-              );
+    return BlocBuilder<WeatherBloc, WeatherState>(
+      builder: (context, state) {
+        final condition = state is WeatherLoaded
+            ? state.weather.mainCondition
+            : 'default';
+        final gradients = WeatherTheme.getGradient(condition);
 
-              if (result != null && result is LatLng && context.mounted) {
-                context.read<WeatherBloc>().add(
-                  WeatherRequestedByCoords(
-                    lat: result.latitude,
-                    lon: result.longitude,
-                  ),
-                );
-              }
-            },
-            icon: const Icon(Icons.map_outlined, color: Colors.white70),
+        return Scaffold(
+          backgroundColor: Theme.of(context).colorScheme.surface,
+          body: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  gradients[0].withValues(alpha: 0.5),
+                  Theme.of(context).colorScheme.surface,
+                ],
+              ),
+            ),
+            child: SafeArea(
+              child: state is WeatherInitial
+                  ? _buildInitial(context)
+                  : state is WeatherLoading
+                  ? _buildLoading()
+                  : state is WeatherLoaded
+                  ? _buildWeatherContent(context, state)
+                  : state is WeatherError
+                  ? _buildError(context, state)
+                  : const SizedBox(),
+            ),
           ),
-          IconButton(
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => TalkerScreen(talker: talker),
-                ),
-              );
-            },
-            icon: const Icon(Icons.bug_report_outlined, color: Colors.white70),
-          ),
-        ],
-      ),
-      body: BlocBuilder<WeatherBloc, WeatherState>(
-        builder: (context, state) {
-          if (state is WeatherInitial) {
-            context.read<WeatherBloc>().add(WeatherRequestedByLocation());
-            return _buildLoading();
-          }
-          if (state is WeatherLoading) {
-            return _buildLoading();
-          }
-          if (state is WeatherLoaded) {
-            return _buildWeatherContent(context, state);
-          }
-          if (state is WeatherError) {
-            return _buildError(context, state.message);
-          }
-          return const SizedBox();
-        },
-      ),
+        );
+      },
     );
   }
 
-  Widget _buildLoading() {
-    return const Center(child: SpinKitPulse(color: Colors.white54, size: 80.0));
+  Widget _buildInitial(BuildContext context) {
+    context.read<WeatherBloc>().add(WeatherRequestedByLocation());
+    return _buildLoading();
   }
 
-  Widget _buildError(BuildContext context, String message) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      child: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.error_outline, color: Colors.redAccent, size: 64),
-            const SizedBox(height: 16),
-            Text(
-              'Oops! Something went wrong',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
+  Widget _buildLoading() {
+    return const Center(
+      child: SpinKitPulse(color: Color(0xFFA084E8), size: 80.0),
+    );
+  }
+
+  Widget _buildError(BuildContext context, WeatherError state) {
+    if (state.errorType == ErrorType.permission) {
+      return PermissionPage(
+        onGranted: () =>
+            context.read<WeatherBloc>().add(WeatherRequestedByLocation()),
+        onLocationSelected: (result) {
+          context.read<WeatherBloc>().add(
+            WeatherRequestedByCoords(
+              lat: result.latitude,
+              lon: result.longitude,
             ),
-            const SizedBox(height: 8),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white70),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: () =>
-                  context.read<WeatherBloc>().add(WeatherRequestedByLocation()),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.white10,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 32,
-                  vertical: 12,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: const Text('Try Again'),
-            ),
-          ],
-        ),
-      ),
+          );
+        },
+      );
+    }
+
+    return ErrorView(
+      type: state.errorType,
+      technicalDetails: state.message,
+      onRetry: () =>
+          context.read<WeatherBloc>().add(WeatherRequestedByLocation()),
     );
   }
 
   Widget _buildWeatherContent(BuildContext context, WeatherLoaded state) {
     final weather = state.weather;
     final forecast = state.forecast;
-    final gradients = WeatherTheme.getGradient(weather.mainCondition);
 
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: gradients,
-        ),
-      ),
-      child: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () async {
-            context.read<WeatherBloc>().add(WeatherRequestedByLocation());
-          },
-          color: Colors.white,
-          backgroundColor: Colors.white10,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final isDesktop = constraints.maxWidth > 1024;
-              final isTablet =
-                  constraints.maxWidth > 600 && constraints.maxWidth <= 1024;
+    return RefreshIndicator(
+      onRefresh: () async {
+        context.read<WeatherBloc>().add(WeatherRequestedByLocation());
+      },
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isDesktop = constraints.maxWidth > 1024;
+          final isTablet =
+              constraints.maxWidth > 600 && constraints.maxWidth <= 1024;
 
-              return Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1400),
-                  child: SingleChildScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: EdgeInsets.symmetric(
-                      horizontal: isDesktop ? 40 : (isTablet ? 60 : 20),
-                      vertical: 20,
-                    ),
-                    child: isDesktop
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Left Column: Main Weather Info
-                              Expanded(
-                                flex: 2,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    _buildHeader(context),
-                                    const SizedBox(height: 60),
-                                    _buildMainCondition(weather),
-                                    const SizedBox(height: 60),
-                                    _buildHourlyForecast(forecast),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 60),
-                              // Right Column: Details and Weekly
-                              Expanded(
-                                flex: 3,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    _buildMetricsGrid(weather, isDesktop: true),
-                                    const SizedBox(height: 48),
-                                    _buildWeeklyForecast(forecast),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildHeader(context),
-                              const SizedBox(height: 32),
-                              _buildMainCondition(weather),
-                              const SizedBox(height: 48),
-                              _buildMetricsGrid(weather, isDesktop: false),
-                              const SizedBox(height: 32),
-                              _buildHourlyForecast(forecast),
-                              const SizedBox(height: 32),
-                              _buildWeeklyForecast(forecast),
-                            ],
+          return SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.symmetric(
+              horizontal: isDesktop ? 60 : (isTablet ? 40 : 20),
+              vertical: 20,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1200),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildHeader(context, weather.cityName),
+                    const SizedBox(height: 32),
+                    if (isDesktop)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: Column(
+                              children: [
+                                _buildHeroSection(context, weather),
+                                const SizedBox(height: 32),
+                                _buildHourlyForecast(forecast),
+                              ],
+                            ),
                           ),
-                  ),
+                          const SizedBox(width: 32),
+                          Expanded(
+                            flex: 2,
+                            child: Column(
+                              children: [
+                                _buildMetricsGrid(context, weather),
+                                const SizedBox(height: 32),
+                                _buildWeeklyForecast(forecast),
+                              ],
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      Column(
+                        children: [
+                          _buildHeroSection(context, weather),
+                          const SizedBox(height: 32),
+                          _buildMetricsGrid(context, weather),
+                          const SizedBox(height: 32),
+                          _buildHourlyForecast(forecast),
+                          const SizedBox(height: 32),
+                          _buildWeeklyForecast(forecast),
+                        ],
+                      ),
+                  ],
                 ),
-              );
-            },
-          ),
-        ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
-    return FadeInSlide(
-      delay: const Duration(milliseconds: 100),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Column(
+  Widget _buildHeader(BuildContext context, String cityName) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Expanded(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 DateFormat('EEEE, d MMMM').format(DateTime.now()),
-                style: const TextStyle(color: Colors.white70, fontSize: 14),
+                style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
               ),
-              const Text(
-                'Today',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 24,
+              Text(
+                cityName,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 26,
                   fontWeight: FontWeight.bold,
+                  color: Color(0xFF1A1C1E),
                 ),
               ),
             ],
           ),
-          GestureDetector(
-            onTap: () async {
-              final result = await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const LocationPickerPage(),
+        ),
+        IconButton(
+          onPressed: () async {
+            final result = await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const LocationPickerPage(),
+              ),
+            );
+            if (result != null && result is LatLng && context.mounted) {
+              context.read<WeatherBloc>().add(
+                WeatherRequestedByCoords(
+                  lat: result.latitude,
+                  lon: result.longitude,
                 ),
               );
-              if (result != null && result is LatLng) {
-                if (context.mounted) {
-                  context.read<WeatherBloc>().add(
-                    WeatherRequestedByCoords(
-                      lat: result.latitude,
-                      lon: result.longitude,
-                    ),
-                  );
-                }
-              }
-            },
-            child: GlassContainer(
-              padding: const EdgeInsets.all(10),
-              borderRadius: BorderRadius.circular(15),
-              child: const Icon(Icons.map_outlined, color: Colors.white),
-            ),
+            }
+          },
+          icon: const Icon(Icons.search, size: 24),
+          style: IconButton.styleFrom(
+            backgroundColor: Colors.white.withValues(alpha: 0.9),
+            padding: const EdgeInsets.all(10),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMainCondition(dynamic weather) {
-    return FadeInSlide(
-      delay: const Duration(milliseconds: 300),
-      child: Center(
-        child: Column(
-          children: [
-            TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0.8, end: 1.0),
-              duration: const Duration(seconds: 2),
-              curve: Curves.elasticOut,
-              builder: (context, value, child) {
-                return Transform.scale(scale: value, child: child);
-              },
-              child: Image.network(
-                'https://openweathermap.org/img/wn/${weather.iconCode}@4x.png',
-                width: 180,
-                height: 180,
-              ),
-            ),
-            Text(
-              '${weather.temperature.round()}°',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 100,
-                fontWeight: FontWeight.w200,
-              ),
-            ),
-            Text(
-              weather.description.toUpperCase(),
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                letterSpacing: 6,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
         ),
+      ],
+    );
+  }
+
+  Widget _buildHeroSection(BuildContext context, dynamic weather) {
+    return WeatherCard(
+      color: Colors.white.withValues(alpha: 0.8),
+      padding: const EdgeInsets.all(24),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '${weather.temperature.round()}°',
+                    style: const TextStyle(
+                      fontSize: 72,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF1A1C1E),
+                      height: 1.0,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  weather.description.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey.shade600,
+                    letterSpacing: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Feels like ${weather.feelsLike.round()}°',
+                  style: TextStyle(color: Colors.grey.shade500, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          _getHeroIcon(weather.iconCode, size: 100),
+        ],
       ),
     );
   }
 
-  Widget _buildMetricsGrid(dynamic weather, {required bool isDesktop}) {
-    return FadeInSlide(
-      delay: const Duration(milliseconds: 500),
-      child: GridView.count(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        crossAxisCount: isDesktop ? 2 : 2,
-        crossAxisSpacing: 16,
-        mainAxisSpacing: 16,
-        childAspectRatio: isDesktop ? 1.5 : 1.2,
-        children: [
-          WeatherDetailTile(
-            icon: Icons.water_drop_outlined,
-            label: 'Humidity',
-            value: '${weather.humidity}',
-            unit: '%',
-          ),
-          WeatherDetailTile(
-            icon: Icons.air,
-            label: 'Wind Speed',
-            value: '${weather.windSpeed}',
-            unit: 'km/h',
-          ),
-          WeatherDetailTile(
-            icon: Icons.compress,
-            label: 'Pressure',
-            value: '${weather.pressure}',
-            unit: 'hPa',
-          ),
-          WeatherDetailTile(
-            icon: Icons.thermostat_outlined,
-            label: 'Feels Like',
-            value: '${weather.feelsLike.round()}',
-            unit: '°',
-          ),
-        ],
-      ),
+  Widget _getHeroIcon(String iconCode, {double size = 100}) {
+    IconData iconData;
+    if (iconCode.startsWith('01')) {
+      iconData = WeatherIcons.day_sunny;
+    } else if (iconCode.startsWith('02')) {
+      iconData = WeatherIcons.day_cloudy;
+    } else if (iconCode.startsWith('03') || iconCode.startsWith('04')) {
+      iconData = WeatherIcons.cloudy;
+    } else if (iconCode.startsWith('09') || iconCode.startsWith('10')) {
+      iconData = WeatherIcons.rain;
+    } else if (iconCode.startsWith('11')) {
+      iconData = WeatherIcons.thunderstorm;
+    } else if (iconCode.startsWith('13')) {
+      iconData = WeatherIcons.snow;
+    } else {
+      iconData = WeatherIcons.day_fog;
+    }
+
+    return BoxedIcon(iconData, size: size, color: const Color(0xFF1A1C1E));
+  }
+
+  Widget _buildMetricsGrid(BuildContext context, dynamic weather) {
+    return GridView.count(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisCount: 2,
+      crossAxisSpacing: 12,
+      mainAxisSpacing: 12,
+      childAspectRatio: 1.5,
+      children: [
+        WeatherDetailTile(
+          icon: WeatherIcons.humidity,
+          label: 'Humidity',
+          value: '${weather.humidity}',
+          unit: '%',
+        ),
+        WeatherDetailTile(
+          icon: WeatherIcons.strong_wind,
+          label: 'Wind',
+          value: '${weather.windSpeed}',
+          unit: 'km/h',
+        ),
+        WeatherDetailTile(
+          icon: WeatherIcons.barometer,
+          label: 'Pressure',
+          value: '${weather.pressure}',
+          unit: 'hPa',
+        ),
+        WeatherDetailTile(
+          icon: WeatherIcons.thermometer,
+          label: 'Visibility',
+          value: '${((weather.visibility ?? 10000) / 1000).toStringAsFixed(1)}',
+          unit: 'km',
+        ),
+      ],
     );
   }
 
@@ -375,29 +329,35 @@ class WeatherPage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const FadeInSlide(
-          delay: Duration(milliseconds: 700),
-          child: Text(
-            'Hourly Forecast',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Hourly Forecast',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF1A1C1E),
+              ),
             ),
-          ),
+            TextButton(
+              onPressed: () {},
+              child: const Text(
+                'Today',
+                style: TextStyle(color: Color(0xFFA084E8)),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 16),
-        FadeInSlide(
-          delay: const Duration(milliseconds: 800),
-          child: SizedBox(
-            height: 140,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: forecast.list.length > 24 ? 24 : forecast.list.length,
-              itemBuilder: (context, index) {
-                return HourlyForecastItem(weather: forecast.list[index]);
-              },
-            ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 140,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            itemCount: forecast.list.length > 24 ? 24 : forecast.list.length,
+            itemBuilder: (context, index) {
+              return HourlyForecastItem(weather: forecast.list[index]);
+            },
           ),
         ),
       ],
@@ -408,64 +368,69 @@ class WeatherPage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const FadeInSlide(
-          delay: Duration(milliseconds: 900),
-          child: Text(
-            'Upcoming Days',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
+        const Text(
+          '10-Day Forecast',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF1A1C1E),
           ),
         ),
         const SizedBox(height: 16),
-        ListView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: 5,
-          itemBuilder: (context, index) {
-            final dayWeather = forecast.list[index * 8];
-            return FadeInSlide(
-              delay: Duration(milliseconds: 1000 + (index * 100)),
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: GlassContainer(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 12,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      SizedBox(
-                        width: 80,
+        WeatherCard(
+          padding: EdgeInsets.zero,
+          child: ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: 5,
+            separatorBuilder: (context, index) =>
+                Divider(height: 1, color: Colors.grey.shade100),
+            itemBuilder: (context, index) {
+              final dayWeather = forecast.list[index * 8];
+              return Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: Text(
+                        DateFormat('EEEE').format(dayWeather.dateTime),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF1A1C1E),
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 1,
+                      child: Center(
+                        child: _getHeroIcon(dayWeather.iconCode, size: 24),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 3,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
                         child: Text(
-                          DateFormat('EEEE').format(dayWeather.dateTime),
+                          '${dayWeather.tempMax.round()}° / ${dayWeather.tempMin.round()}°',
                           style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w500,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1A1C1E),
+                            fontSize: 14,
                           ),
                         ),
                       ),
-                      Image.network(
-                        'https://openweathermap.org/img/wn/${dayWeather.iconCode}.png',
-                        width: 40,
-                        height: 40,
-                      ),
-                      Text(
-                        '${dayWeather.tempMax.round()}° / ${dayWeather.tempMin.round()}°',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ],
     );

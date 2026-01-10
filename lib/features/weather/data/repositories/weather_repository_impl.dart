@@ -19,10 +19,12 @@ class WeatherRepositoryImpl implements WeatherRepository {
     try {
       final remoteWeather = await remoteDataSource.getWeatherByCoords(lat, lon);
       return Right(remoteWeather);
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message));
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return const Left(ServerFailure("An unexpected error occurred"));
     }
   }
 
@@ -31,10 +33,12 @@ class WeatherRepositoryImpl implements WeatherRepository {
     try {
       final remoteWeather = await remoteDataSource.getWeatherByCity(city);
       return Right(remoteWeather);
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message));
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return const Left(ServerFailure("An unexpected error occurred"));
     }
   }
 
@@ -49,10 +53,12 @@ class WeatherRepositoryImpl implements WeatherRepository {
         lon,
       );
       return Right(remoteForecast);
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message));
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return const Left(ServerFailure("An unexpected error occurred"));
     }
   }
 }
